@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,49 +25,70 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (isFirstLaunch) {
       try {
-        final dio = Dio();
+        final dio = Dio(BaseOptions(
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
+        ));
+        
+        // Посилання з оригінального ТЗ
         final response = await dio.get('https://ybotm4mn5d.execute-api.eu-central-1.amazonaws.com/testing');
+        
+        String responseText = '';
+        if (response.data != null) {
+          if (response.data is Map || response.data is List) {
+            responseText = jsonEncode(response.data); 
+          } else {
+            responseText = response.data.toString();
+          }
+        } else {
+          responseText = '{"result": "Empty response"}';
+        }
         
         await prefs.setBool('isFirstLaunch', false);
         await prefs.setString('app_mode', 'text');
-        await prefs.setString('api_result', response.data.toString());
+        await prefs.setString('api_result', responseText);
         
-        if (mounted) _navigateToText(response.data.toString());
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => ApiResultScreen(resultText: responseText)),
+          );
+        }
       } catch (e) {
+        // Якщо сервер лежить або видає 403 - відкриваємо гру згідно з ТЗ
         await prefs.setBool('isFirstLaunch', false);
         await prefs.setString('app_mode', 'game');
         
-        if (mounted) _navigateToGame();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const GameScreen()),
+          );
+        }
       }
     } else {
       final mode = prefs.getString('app_mode');
       if (mode == 'text') {
         final text = prefs.getString('api_result') ?? '{"result":"test"}';
-        if (mounted) _navigateToText(text);
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => ApiResultScreen(resultText: text)),
+          );
+        }
       } else {
-        if (mounted) _navigateToGame();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const GameScreen()),
+          );
+        }
       }
     }
-  }
-
-  void _navigateToText(String text) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => ApiResultScreen(resultText: text)),
-    );
-  }
-
-  void _navigateToGame() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const GameScreen()),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Color(0xFF1E1E2C),
       body: Center(
-        child: CircularProgressIndicator(color: Colors.greenAccent),
+        child: CircularProgressIndicator(color: Colors.cyanAccent),
       ),
     );
   }
